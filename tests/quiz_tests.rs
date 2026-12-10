@@ -1,4 +1,7 @@
-use joaju_quiz::{parse_question_markdown, QuestionSpec, QuestionType, QuizError, ShuffleMode};
+use joaju_quiz::{
+    apresentar_opcoes, avaliar_resposta, parse_question_markdown, parse_roteiro_toml, EtapaRoteiro,
+    QuestionSpec, QuestionType, QuizError, RespostaSubmetida, ShuffleMode,
+};
 
 #[test]
 fn test_missing_tipo_fails_fast() {
@@ -170,4 +173,154 @@ Enunciado 7"#,
     for md in types_md {
         parse_question_markdown(md).expect("valid question type should parse");
     }
+}
+
+#[test]
+fn test_option_ordering_preserved_and_deterministic_shuffle() {
+    let md = r#"+++
+id = "ord-01"
+tipo = "multipla_escolha"
+embaralhar = false
+[[alternativas]]
+texto = "Primeira"
+correta = true
+[[alternativas]]
+texto = "Segunda"
+correta = false
+[[alternativas]]
+texto = "Terceira"
+correta = false
+[[alternativas]]
+texto = "Quarta"
+correta = false
++++
+Enunciado
+"#;
+
+    let q = parse_question_markdown(md).unwrap();
+    let QuestionSpec::MultiplaEscolha { alternativas } = &q.spec else {
+        panic!("expected multipla_escolha");
+    };
+
+    let preserved = apresentar_opcoes(alternativas, ShuffleMode::Nao, 42);
+    assert_eq!(
+        preserved
+            .iter()
+            .map(|o| o.indice_canonico)
+            .collect::<Vec<_>>(),
+        vec![0, 1, 2, 3]
+    );
+    assert_eq!(
+        preserved
+            .iter()
+            .map(|o| o.indice_apresentado)
+            .collect::<Vec<_>>(),
+        vec![0, 1, 2, 3]
+    );
+
+    let shuffled_a = apresentar_opcoes(alternativas, ShuffleMode::Sessao, 999);
+    let shuffled_b = apresentar_opcoes(alternativas, ShuffleMode::Sessao, 999);
+    assert_eq!(shuffled_a, shuffled_b);
+    let mut canon: Vec<usize> = shuffled_a.iter().map(|o| o.indice_canonico).collect();
+    canon.sort_unstable();
+    assert_eq!(canon, vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn test_evaluator_fail_fast_and_lexical_numeric_normalization() {
+    let q_num = parse_question_markdown(
+        r#"+++
+id = "num-1"
+tipo = "numerica"
+valor = 20.5
+tolerancia = 0.5
+unidade = "m/s"
++++
+Velocidade?
+"#,
+    )
+    .unwrap();
+
+    // Fail-fast on wrong response type
+    let wrong_type = RespostaSubmetida::VerdadeiroFalso { valor: true };
+    assert!(matches!(
+        avaliar_resposta(&q_num, &wrong_type).unwrap_err(),
+        QuizError::InvalidResponseType { .. }
+    ));
+
+    // Comma decimal + unit suffix + tolerance
+    let ok_num = RespostaSubmetida::Numerica {
+        valor: " 20,8 m/s ".to_string(),
+    };
+    assert_eq!(
+        avaliar_resposta(&q_num, &ok_num).unwrap().correta,
+        Some(true)
+    );
+
+    let bad_num = RespostaSubmetida::Numerica {
+        valor: "22.0".to_string(),
+    };
+    assert_eq!(
+        avaliar_resposta(&q_num, &bad_num).unwrap().correta,
+        Some(false)
+    );
+
+    // Text normalization (case, extra spaces, diacritics)
+    let q_txt = parse_question_markdown(
+        r#"+++
+id = "txt-1"
+tipo = "resposta_curta"
+aceitas = ["Movimento Retilíneo Uniforme"]
+ignorar_acentos = true
++++
+Qual o nome?
+"#,
+    )
+    .unwrap();
+
+    let ok_txt = RespostaSubmetida::RespostaCurta {
+        texto: "  movimento   retilineo  uniforme ".to_string(),
+    };
+    assert_eq!(
+        avaliar_resposta(&q_txt, &ok_txt).unwrap().correta,
+        Some(true)
+    );
+}
+
+#[test]
+fn test_parse_roteiro_toml_and_invalid_faixa() {
+    let toml_ok = r#"
+titulo = "Cinemática — Aula 01"
+tempo_segundos_padrao = 45
+embaralhar_padrao = false
+
+[[etapas]]
+tipo = "slides"
+arquivo = "slides.md"
+faixa = "1..4"
+
+[[etapas]]
+tipo = "questao"
+arquivo = "questoes/q01.md"
+"#;
+
+    let roteiro = parse_roteiro_toml(toml_ok).expect("valid roteiro should parse");
+    assert_eq!(roteiro.titulo, "Cinemática — Aula 01");
+    assert_eq!(roteiro.etapas.len(), 2);
+    assert!(matches!(
+        &roteiro.etapas[0],
+        EtapaRoteiro::Slides { arquivo, faixa: Some(f) } if arquivo == "slides.md" && f == "1..4"
+    ));
+
+    let toml_bad = r#"
+titulo = "Ruim"
+[[etapas]]
+tipo = "slides"
+arquivo = "slides.md"
+faixa = "5..2"
+"#;
+    assert!(matches!(
+        parse_roteiro_toml(toml_bad).unwrap_err(),
+        QuizError::InvalidRoteiro(_)
+    ));
 }

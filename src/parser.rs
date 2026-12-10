@@ -1,7 +1,5 @@
 use crate::error::QuizError;
-use crate::model::{
-    Alternativa, OrdenacaoItem, Question, QuestionSpec, QuestionType, ShuffleMode,
-};
+use crate::model::{Alternativa, OrdenacaoItem, Question, QuestionSpec, QuestionType, ShuffleMode};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use yaml_rust2::{Yaml, YamlLoader};
@@ -129,21 +127,19 @@ fn extract_frontmatter(lines: &[&str]) -> Result<(Value, usize), QuizError> {
         .enumerate()
         .skip(1)
         .find_map(|(i, l)| (l.trim() == delim).then_some(i))
-        .ok_or_else(|| {
-            QuizError::InvalidFrontmatter(format!("Unclosed frontmatter '{delim}'"))
-        })?;
+        .ok_or_else(|| QuizError::InvalidFrontmatter(format!("Unclosed frontmatter '{delim}'")))?;
 
     let raw = lines[1..end].join("\n");
     let value = if is_toml {
-        let tv: toml::Value =
-            toml::from_str(&raw).map_err(|e| QuizError::InvalidFrontmatter(format!("TOML: {e}")))?;
+        let tv: toml::Value = toml::from_str(&raw)
+            .map_err(|e| QuizError::InvalidFrontmatter(format!("TOML: {e}")))?;
         serde_json::to_value(tv).map_err(|e| QuizError::InvalidFrontmatter(e.to_string()))?
     } else {
         let docs = YamlLoader::load_from_str(&raw)
             .map_err(|e| QuizError::InvalidFrontmatter(format!("YAML: {e}")))?;
-        let doc = docs.first().ok_or_else(|| {
-            QuizError::InvalidFrontmatter("Empty YAML frontmatter".to_string())
-        })?;
+        let doc = docs
+            .first()
+            .ok_or_else(|| QuizError::InvalidFrontmatter("Empty YAML frontmatter".to_string()))?;
         yaml_to_json(doc)?
     };
 
@@ -271,7 +267,9 @@ fn build_and_validate_spec(
         }
         QuestionType::VerdadeiroFalso => {
             let correta = raw.correta.ok_or_else(|| {
-                QuizError::ValidationError("verdadeiro_falso requires 'correta' boolean".to_string())
+                QuizError::ValidationError(
+                    "verdadeiro_falso requires 'correta' boolean".to_string(),
+                )
             })?;
             Ok(QuestionSpec::VerdadeiroFalso { correta })
         }
