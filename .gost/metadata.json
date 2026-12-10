@@ -1,0 +1,20 @@
+{
+  "abstract": "Projeto joaju-quiz estruturado conforme a norma GOST v3 e o perfil Lilya.",
+  "icon": "📦",
+  "schema_version": "1.0.0",
+  "site_type": "library",
+  "slug": "joaju-quiz",
+  "summary": "Parser e avaliador de questões Markdown para o ecossistema Joaju e Quati",
+  "tagline": "Parser e avaliador de questões Markdown para o ecossistema Joaju e Quati",
+  "tags": [
+    "gost",
+    "gosplan",
+    "rust",
+    "transfeminist"
+  ],
+  "theme": {
+    "accent_color": "#cba6f7",
+    "bg_color": "#1e1e2e"
+  },
+  "title": "joaju-quiz"
+}

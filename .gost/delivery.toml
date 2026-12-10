@@ -1,0 +1,7 @@
+# Manifesto Declarativo de Entrega Contínua (CD) — joaju-quiz
+# Princípio de presença ativa (GOST v3)
+
+[sites]
+target = "cloudflare-pages"
+domain = "joaju-quiz.2lp.in"
+dir = "site"
