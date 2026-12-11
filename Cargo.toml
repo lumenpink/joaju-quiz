@@ -1,6 +1,6 @@
 [package]
 name = "joaju-quiz"
-version = "0.1.0-dev.2+20261210.76d3387"
+version = "0.1.0-dev.3+20261210.5245d50"
 edition = "2021"
 description = "Parser e avaliador de questões Markdown para o ecossistema Joaju e Quati"
 license = "Apache-2.0"
